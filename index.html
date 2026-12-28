@@ -61,6 +61,18 @@ img{pointer-events:none;-webkit-user-drag:none}
 .away #think{visibility:hidden}
 #think button{margin:12px 6px 0;padding:12px 22px;border:2px solid var(--gold);border-radius:12px;background:#fff;color:#14264a;font-size:17px;font-weight:700}
 #think button:first-of-type{background:var(--gold);color:#fff}
+#lost div{background:none;animation:rise 1.7s ease-out forwards}
+#lost span{position:relative;width:120px;height:120px;margin:auto;font-size:90px;line-height:120px}
+#lost i{position:absolute;inset:0;font-style:normal;clip-path:polygon(0 0,55% 0,42% 30%,58% 52%,44% 74%,52% 100%,0 100%);animation:left .5s .5s ease-in forwards}
+#lost i+i{clip-path:polygon(55% 0,100% 0,100% 100%,52% 100%,44% 74%,58% 52%,42% 30%);animation-name:right}
+#lost b{display:block;color:#fff;font-size:48px;text-shadow:0 2px 8px #000}
+@keyframes rise{from{opacity:0;transform:translateY(90px)}30%{opacity:1;transform:none}80%{opacity:1}to{opacity:0;transform:translateY(-30px)}}
+@keyframes left{to{transform:translate(-16px,8px) rotate(-18deg)}}
+@keyframes right{to{transform:translate(16px,8px) rotate(18deg)}}
+@media (prefers-reduced-motion:reduce){#lost div,#lost i{animation:none}#lost i{transform:translateX(-10px)}#lost i+i{transform:translateX(10px)}}
+.bounce-in{animation:pop 1s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.06)}70%{transform:scale(.94)}85%{transform:scale(1.02)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.bounce-in{animation:none}}
 </style>
 </head>
 <body>
@@ -171,26 +183,24 @@ function check(){
 function brokenHeart(){
   const d = document.createElement("div"); d.id = "lost";
   d.setAttribute("role", "alert");
-  d.innerHTML = "<div><span>💔</span>You lost a heart</div>";
+  d.innerHTML = "<div><span><i>❤️</i><i>❤️</i></span><b>-1</b></div>";
   document.body.append(d); setTimeout(() => d.remove(), 1700);
 }
-const WAIT = 30; // seconds to read the sentence before the invitation
+const WAIT = 15; // seconds to read the sentence before the invitation
 function think(){
   if($("think")) return;
   const d = document.createElement("div"); d.id = "think";
-  d.innerHTML = "<p>Got it?</p><button>Yes</button><button>No, I want to try again</button>";
+  d.innerHTML = "<p>Got it?</p><b></b>";
   document.body.append(d); $("keys").hidden = true; scrollTo({top:0, behavior:"smooth"});
-  const [yes, no] = d.querySelectorAll("button");
-  no.onclick = () => { try{ localStorage.removeItem("puzzle7"); }catch(e){} location.reload(); };
-  yes.onclick = () => {
-    yes.remove(); no.remove();
-    const n = document.createElement("b"); d.append(n);
-    let left = WAIT; n.textContent = left;
-    const t = setInterval(() => {
-      n.textContent = --left;
-      if(left <= 0){ clearInterval(t); d.remove(); end("You're invited!", MESSAGE, true); }
-    }, 1000);
-  };
+  let left = WAIT;
+  const n = d.lastChild; n.textContent = left;
+  const t = setInterval(() => {
+    n.textContent = --left;
+    if(left <= 0){
+      clearInterval(t); d.remove(); end("You're invited!", MESSAGE, true);
+      $("end").firstChild.classList.add("bounce-in");
+    }
+  }, 1000);
 }
 function guess(k){
   if(!sel || busy || !$("end").hidden) return;
