@@ -38,6 +38,10 @@ button{cursor:pointer}button:focus-visible{outline:3px solid var(--gold)}
 #end h3 span{display:block;font:400 50px/1.2 "Great Vibes",cursive;color:#b98a24}
 .cell small{font-size:13px}
 #hint:disabled{opacity:.45;cursor:default}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img{pointer-events:none;-webkit-user-drag:none}
+.away main,.away #keys,.away #end{visibility:hidden}
+@media print{body{display:none}}
 </style>
 </head>
 <body>
@@ -59,7 +63,7 @@ const FILL_ALL = false; // true: one correct guess fills every box with that num
 
 const $ = id => document.getElementById(id);
 const cells = [];
-let solved = new Set(), miss = 0, hearts = 5, hints = MAX_HINTS, sel = null, busy = false;
+let solved = new Set(), miss = 0, hearts = 3, hints = MAX_HINTS, sel = null, busy = false;
 
 function cell(parent, ch, given){
   const d = document.createElement("div"); d.className = "cell";
@@ -117,7 +121,7 @@ function status(){
   cells.forEach(c => c.num.style.visibility = cells.every(x => x.ch !== c.ch || solved.has(x.id)) ? "hidden" : "");
   $("miss").innerHTML = [0,1,2].map(i => i < miss ? "<i>✕</i>" : "✕").join("");
   $("hearts").textContent = "❤️ " + hearts;
-  try{ localStorage.setItem("puzzle4", JSON.stringify({s:[...solved], miss, hearts, hints})); }catch(e){}
+  try{ localStorage.setItem("puzzle5", JSON.stringify({s:[...solved], miss, hearts, hints})); }catch(e){}
 }
 function end(title, text, won){
   const box = $("end").firstChild;
@@ -131,7 +135,7 @@ function end(title, text, won){
   }
   if(won) box.insertAdjacentHTML("beforeend", '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Archangel+Michael+Church+Sheraton+Cairo">Open map</a>');
   const b = document.createElement("button"); b.textContent = "Play again";
-  b.onclick = () => { try{ localStorage.removeItem("puzzle4"); }catch(e){} location.reload(); };
+  b.onclick = () => { try{ localStorage.removeItem("puzzle5"); }catch(e){} location.reload(); };
   box.append(b); $("end").hidden = false;
 }
 function check(){
@@ -154,13 +158,20 @@ function guess(k){
 }
 
 try{
-  const s = JSON.parse(localStorage.getItem("puzzle4"));
+  const s = JSON.parse(localStorage.getItem("puzzle5"));
   if(s){ miss = s.miss; hearts = s.hearts; hints = s.hints ?? MAX_HINTS; s.s.forEach(i => cells[i] && fill(cells[i])); }
 }catch(e){}
 cells.filter(c => c.given).forEach(fill);
 status(); check();
 select(cells.find(c => !solved.has(c.id)) || null);
 scrollTo(0,0);
+// Deterrents only: a web page cannot block screenshots or screen recording.
+["contextmenu","dragstart","copy"].forEach(n => addEventListener(n, e => e.preventDefault()));
+const away = on => document.documentElement.classList.toggle("away", on);
+addEventListener("blur", () => away(true));
+addEventListener("focus", () => away(false));
+addEventListener("pointerdown", () => away(false));
+document.addEventListener("visibilitychange", () => away(document.hidden));
 </script>
 </body>
 </html>
