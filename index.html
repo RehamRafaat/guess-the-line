@@ -42,6 +42,25 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 img{pointer-events:none;-webkit-user-drag:none}
 .away main,.away #keys,.away #end{visibility:hidden}
 @media print{body{display:none}}
+.word{position:relative}
+.party .cell button{animation:bounce .7s ease 2}
+.party .cell:nth-child(even) button{animation-delay:.12s}
+.party::after{content:"✨";position:absolute;right:-10px;top:-12px;pointer-events:none;animation:twinkle 1.6s forwards}
+@keyframes bounce{40%{transform:translateY(-10px);background:var(--sel)}70%{transform:translateY(2px)}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.3)}30%,70%{opacity:1;transform:scale(1.4) rotate(20deg)}50%{opacity:.4}}
+#lost{position:fixed;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:#14264a99;pointer-events:none;animation:fade 1.7s forwards}
+#lost div{background:#fff;color:#14264a;border-radius:24px;padding:24px 36px;text-align:center;font-weight:700;font-size:20px;animation:shake .5s}
+#lost span{display:block;font-size:90px}
+@keyframes fade{0%,100%{opacity:0}10%,80%{opacity:1}}
+@keyframes shake{25%{transform:translateX(-12px) rotate(-4deg)}50%{transform:translateX(12px) rotate(4deg)}75%{transform:translateX(-6px)}}
+@media (prefers-reduced-motion:reduce){.party .cell button,#lost div{animation:none}.party::after{display:none}}
+#keys[hidden]{display:none}
+#think{position:fixed;left:0;right:0;bottom:0;background:#fff;color:#14264a;border-top:4px solid var(--gold);border-radius:24px 24px 0 0;text-align:center;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#think p{font:700 28px Georgia,serif}
+#think b{display:block;font-size:64px;color:var(--gold);font-variant-numeric:tabular-nums}
+.away #think{visibility:hidden}
+#think button{margin:12px 6px 0;padding:12px 22px;border:2px solid var(--gold);border-radius:12px;background:#fff;color:#14264a;font-size:17px;font-weight:700}
+#think button:first-of-type{background:var(--gold);color:#fff}
 </style>
 </head>
 <body>
@@ -58,12 +77,12 @@ const PHOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAw
 const MESSAGE = "Archangel Michael church Sheraton 25th of May - 6 o'clock";
 const LETTERS = "ARCHNGELMIUSTOFYK25"; // letter number 1, 2, 3 ...
 const CLUES = [["Opposite of dark","LIGHT"],["A king's royal chair","THRONE"],["Capital city of Italy","ROME"],["Sour yellow citrus fruit","LEMON"],["We breathe it","AIR"],["Used to unlock a door","KEY"],["You see with it","EYE"],["Opposite of on","OFF"],["A cup for morning coffee","MUG"],["It twinkles in the night sky","STAR"],["A sweet birthday dessert","CAKE"],["A silver jubilee celebrates how many years?","25"]];
-const MAX_HINTS = 3; // how many hints each player gets
+const MAX_HINTS = 2; // how many hints each player gets
 const FILL_ALL = false; // true: one correct guess fills every box with that number
 
 const $ = id => document.getElementById(id);
 const cells = [];
-let solved = new Set(), miss = 0, hearts = 3, hints = MAX_HINTS, sel = null, busy = false;
+let animate = false, solved = new Set(), miss = 0, hearts = 3, hints = MAX_HINTS, sel = null, busy = false;
 
 function cell(parent, ch, given){
   const d = document.createElement("div"); d.className = "cell";
@@ -116,12 +135,19 @@ function select(c){
 }
 function fill(c){ c.b.textContent = c.ch; c.b.classList.add("done"); solved.add(c.id); }
 function status(){
+  // bounce and twinkle a word the moment it is completed
+  document.querySelectorAll(".word").forEach(w => {
+    const b = [...w.querySelectorAll("button")];
+    if(!b.length || w.dataset.done || !b.every(x => x.classList.contains("done"))) return;
+    w.dataset.done = 1;
+    if(animate) w.classList.add("party");
+  });
   $("hint").textContent = "Hint (" + hints + ")"; $("hint").disabled = hints <= 0;
   // hide a number once every box with that number is filled
   cells.forEach(c => c.num.style.visibility = cells.every(x => x.ch !== c.ch || solved.has(x.id)) ? "hidden" : "");
   $("miss").innerHTML = [0,1,2].map(i => i < miss ? "<i>✕</i>" : "✕").join("");
   $("hearts").textContent = "❤️ " + hearts;
-  try{ localStorage.setItem("puzzle5", JSON.stringify({s:[...solved], miss, hearts, hints})); }catch(e){}
+  try{ localStorage.setItem("puzzle7", JSON.stringify({s:[...solved], miss, hearts, hints})); }catch(e){}
 }
 function end(title, text, won){
   const box = $("end").firstChild;
@@ -135,12 +161,36 @@ function end(title, text, won){
   }
   if(won) box.insertAdjacentHTML("beforeend", '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Archangel+Michael+Church+Sheraton+Cairo">Open map</a>');
   const b = document.createElement("button"); b.textContent = "Play again";
-  b.onclick = () => { try{ localStorage.removeItem("puzzle5"); }catch(e){} location.reload(); };
+  b.onclick = () => { try{ localStorage.removeItem("puzzle7"); }catch(e){} location.reload(); };
   box.append(b); $("end").hidden = false;
 }
 function check(){
   if(hearts <= 0) end("Out of hearts", "Start again and you'll get it.");
-  else if(cells.every(c => solved.has(c.id))) end("You're invited!", MESSAGE, true);
+  else if(cells.every(c => solved.has(c.id))) think();
+}
+function brokenHeart(){
+  const d = document.createElement("div"); d.id = "lost";
+  d.setAttribute("role", "alert");
+  d.innerHTML = "<div><span>💔</span>You lost a heart</div>";
+  document.body.append(d); setTimeout(() => d.remove(), 1700);
+}
+const WAIT = 30; // seconds to read the sentence before the invitation
+function think(){
+  if($("think")) return;
+  const d = document.createElement("div"); d.id = "think";
+  d.innerHTML = "<p>Got it?</p><button>Yes</button><button>No, I want to try again</button>";
+  document.body.append(d); $("keys").hidden = true; scrollTo({top:0, behavior:"smooth"});
+  const [yes, no] = d.querySelectorAll("button");
+  no.onclick = () => { try{ localStorage.removeItem("puzzle7"); }catch(e){} location.reload(); };
+  yes.onclick = () => {
+    yes.remove(); no.remove();
+    const n = document.createElement("b"); d.append(n);
+    let left = WAIT; n.textContent = left;
+    const t = setInterval(() => {
+      n.textContent = --left;
+      if(left <= 0){ clearInterval(t); d.remove(); end("You're invited!", MESSAGE, true); }
+    }, 1000);
+  };
 }
 function guess(k){
   if(!sel || busy || !$("end").hidden) return;
@@ -151,19 +201,20 @@ function guess(k){
     select(cells.find(x => x.id > c.id && open(x)) || cells.find(open) || null);
   } else {
     busy = true; c.b.textContent = k; c.b.classList.add("wrong");
-    if(++miss === 3){ hearts--; miss = hearts > 0 ? 0 : 3; }
+    if(++miss === 3){ hearts--; brokenHeart(); miss = hearts > 0 ? 0 : 3; }
     setTimeout(() => { c.b.textContent = ""; c.b.classList.remove("wrong"); busy = false; check(); }, 600);
   }
   status(); if(!busy) check();
 }
 
 try{
-  const s = JSON.parse(localStorage.getItem("puzzle5"));
+  const s = JSON.parse(localStorage.getItem("puzzle7"));
   if(s){ miss = s.miss; hearts = s.hearts; hints = s.hints ?? MAX_HINTS; s.s.forEach(i => cells[i] && fill(cells[i])); }
 }catch(e){}
 cells.filter(c => c.given).forEach(fill);
 status(); check();
 select(cells.find(c => !solved.has(c.id)) || null);
+animate = true;
 scrollTo(0,0);
 // Deterrents only: a web page cannot block screenshots or screen recording.
 ["contextmenu","dragstart","copy"].forEach(n => addEventListener(n, e => e.preventDefault()));
